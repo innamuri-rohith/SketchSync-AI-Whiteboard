@@ -381,14 +381,18 @@
       <section id="panelExplain" class="wb-dock-panel wb-explainer-panel" role="tabpanel" hidden>
         <p class="wb-label-hint">
           Select objects to explain them, or leave nothing selected to explain the whole board.
-          The latest saved board context and your question are sent to OpenRouter. Responses are temporary and are not saved to the board.
+          A snapshot of the latest saved board and your question are sent to OpenRouter for visual explanation.
+          Enter a topic to generate a separate explanation, preview it, then add it as a shared sticky note.
         </p>
         <form id="explainForm" class="wb-explainer-form">
-          <label class="wb-prop-label" for="explainQuestion">What would you like to understand?</label>
+          <label class="wb-prop-label" for="explainQuestion">What would you like to understand or write about?</label>
           <textarea id="explainQuestion" class="wb-input wb-explainer-question" maxlength="1000"
-                    placeholder="Ask a question, or leave blank for a general explanation."
-                    aria-label="Question about this whiteboard"></textarea>
+                    placeholder="Ask about this board, or enter a topic to explain."
+                    aria-label="Question or topic for the AI"></textarea>
           <button type="submit" id="explainSubmit" class="wb-btn wb-btn-primary">Explain selection or board</button>
+          <button type="button" id="writeTopic" class="wb-btn wb-btn-secondary"
+                  th:disabled="${!editable}">Write topic explanation</button>
+          <button type="button" id="addToBoard" class="wb-btn wb-btn-primary" hidden>Add to board</button>
         </form>
         <output id="explainOutput" class="wb-explainer-output" aria-live="polite" hidden></output>
       </section>

@@ -1346,7 +1346,90 @@ byId("openHistoryBtn").addEventListener("click", () => setDockOpen(true, "histor
 for (const tab of document.querySelectorAll(".wb-dock-tab")) {
   tab.addEventListener("click", () => switchDockTab(tab.dataset.tab));
 }
-initExplainer(() => [...selectedIds]);
+
+function createExplainerImage(objectIds) {
+  if (state !== saved || pending || sending || stale) {
+    throw new Error("Save the board and wait for confirmation before requesting an explanation.");
+  }
+  const objects = objectIds.length
+    ? saved.objects.filter((object) => objectIds.includes(object.id))
+    : saved.objects;
+  if (objects.some((object) => object.type === "image" && !images.get(object.src))) {
+    throw new Error("Wait for board images to finish loading before explaining.");
+  }
+
+  const contentBounds = objects.map(bounds);
+  let left = 0;
+  let top = 0;
+  let right = 900;
+  let bottom = 600;
+  if (contentBounds.length) {
+    left = Math.min(...contentBounds.map((box) => box.x));
+    top = Math.min(...contentBounds.map((box) => box.y));
+    right = Math.max(...contentBounds.map((box) => box.x + box.w));
+    bottom = Math.max(...contentBounds.map((box) => box.y + box.h));
+  }
+
+  const padding = 48;
+  const worldWidth = Math.max(100, right - left + padding * 2);
+  const worldHeight = Math.max(100, bottom - top + padding * 2);
+  const originX = left - padding;
+  const originY = top - padding;
+  let scale = Math.min(1, 1536 / worldWidth, 1536 / worldHeight);
+
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const snapshot = document.createElement("canvas");
+    snapshot.width = Math.max(1, Math.ceil(worldWidth * scale));
+    snapshot.height = Math.max(1, Math.ceil(worldHeight * scale));
+    const snapshotContext = snapshot.getContext("2d");
+    snapshotContext.fillStyle = saved.background || "#ffffff";
+    snapshotContext.fillRect(0, 0, snapshot.width, snapshot.height);
+    snapshotContext.setTransform(scale, 0, 0, scale, -originX * scale, -originY * scale);
+    for (const object of objects) paintObject(snapshotContext, object, false, images);
+
+    for (const quality of [0.82, 0.68, 0.54]) {
+      const image = snapshot.toDataURL("image/jpeg", quality);
+      if (image.length <= 1_400_000) return image;
+    }
+    scale *= 0.75;
+  }
+
+  throw new Error("This board is too detailed to send for visual explanation.");
+}
+
+function addWrittenNote(topic, explanation) {
+  if (!editable) throw new Error("Only board editors can add AI notes.");
+  if (state !== saved || pending || sending || stale) {
+    throw new Error("Save the board and wait for confirmation before adding an AI note.");
+  }
+
+  const text = `${topic}\n\n${explanation}`;
+  if (text.length > 2000) throw new Error("This explanation is too long to add as a note.");
+  const width = 380;
+  const lines = text.split("\n").reduce((count, line) => count + Math.max(1, Math.ceil(line.length / 38)), 0);
+  const height = Math.max(220, Math.min(1200, lines * 25 + 48));
+  const rect = canvas.getBoundingClientRect();
+  const center = screenToWorld(rect.left + viewW / 2, rect.top + viewH / 2);
+  const note = {
+    id: crypto.randomUUID(),
+    type: "note",
+    x: Math.max(-100000, Math.min(100000, center.x - width / 2)),
+    y: Math.max(-100000, Math.min(100000, center.y - height / 2)),
+    w: width,
+    h: height,
+    width: 2,
+    color: "#1E2028",
+    opacity: 1,
+    fontSize: 18,
+    text,
+    fill: "#FEF08A",
+  };
+  selectedIds = new Set([note.id]);
+  commit({ ...state, objects: [...state.objects, note] }, { add: [note], remove: [] });
+  selectTool("select");
+}
+
+initExplainer(() => [...selectedIds], createExplainerImage, addWrittenNote);
 
 // --- Keyboard Shortcuts ---
 document.addEventListener("keydown", (event) => {

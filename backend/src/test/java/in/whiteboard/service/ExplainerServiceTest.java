@@ -29,7 +29,7 @@ class ExplainerServiceTest {
         json = new ObjectMapper();
         RestClient.Builder builder = RestClient.builder().baseUrl("https://openrouter.ai/api/v1");
         server = MockRestServiceServer.bindTo(builder).build();
-        explainer = new ExplainerService(boards, builder.build(), json, "test-key", "test/model");
+        explainer = new ExplainerService(boards, builder.build(), json, "test-key", "test/model", "test/vision-model");
     }
 
     @Test
@@ -67,6 +67,100 @@ class ExplainerServiceTest {
     }
 
     @Test
+    void explainsBoardContentWithoutSendingRawStrokePoints() throws Exception {
+        Board board = new Board("Process map");
+        board.replaceDrawing("""
+                [
+                  {"id":"label","type":"text","text":"Collect samples","x":10,"y":20,"w":100,"h":30},
+                  {"id":"stroke","type":"pen","points":[{"x":98765,"y":43210},{"x":98770,"y":43215}]}
+                ]
+                """, "#ffffff");
+        when(boards.open(BOARD_ID, "user-id")).thenReturn(board);
+        server.expect(requestTo("https://openrouter.ai/api/v1/chat/completions"))
+                .andExpect(content().string(allOf(
+                        containsString("Collect samples"),
+                        containsString("Do not narrate individual strokes"),
+                        not(containsString("98765")),
+                        not(containsString("\"points\"")))))
+                .andRespond(withSuccess("""
+                        {"choices":[{"message":{"content":"The board is about collecting samples."}}]}
+                        """, org.springframework.http.MediaType.APPLICATION_JSON));
+
+        var result = explainer.explain(BOARD_ID, "user-id", json.readTree("""
+                {"scope":"board","objectIds":[]}
+                """));
+
+        assertEquals("The board is about collecting samples.", result.explanation());
+        server.verify();
+    }
+
+    @Test
+    void sendsBoardImageToVisionModel() throws Exception {
+        Board board = new Board("Handwritten notes");
+        board.replaceDrawing("[]", "#ffffff");
+        when(boards.open(BOARD_ID, "user-id")).thenReturn(board);
+        server.expect(requestTo("https://openrouter.ai/api/v1/chat/completions"))
+                .andExpect(content().string(allOf(
+                        containsString("test/vision-model"),
+                        containsString("image_url"),
+                        containsString("data:image/jpeg;base64,/9j/4AAQ"))))
+                .andRespond(withSuccess("""
+                        {"choices":[{"message":{"content":"The board shows handwritten notes."}}]}
+                        """, org.springframework.http.MediaType.APPLICATION_JSON));
+
+        var result = explainer.explain(BOARD_ID, "user-id", json.readTree("""
+                {"scope":"board","objectIds":[],"boardImage":"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2Q=="}
+                """));
+
+        assertEquals("The board shows handwritten notes.", result.explanation());
+        server.verify();
+    }
+
+    @Test
+    void rejectsNonInlineBoardImages() throws Exception {
+        when(boards.open(BOARD_ID, "user-id")).thenReturn(new Board("Sketch"));
+
+        assertThrows(IllegalArgumentException.class, () -> explainer.explain(
+                BOARD_ID, "user-id", json.readTree("""
+                        {"scope":"board","objectIds":[],"boardImage":"https://example.com/image.jpg"}
+                        """)));
+        server.verify();
+    }
+
+    @Test
+    void writesTopicExplanationWithoutSendingBoardImage() throws Exception {
+        when(boards.open(BOARD_ID, "user-id")).thenReturn(new Board("Sketch"));
+        server.expect(requestTo("https://openrouter.ai/api/v1/chat/completions"))
+                .andExpect(content().string(allOf(
+                        containsString("\"model\":\"test/model\""),
+                        containsString("Photosynthesis"),
+                        containsString("whiteboard sticky note"),
+                        not(containsString("image_url")))))
+                .andRespond(withSuccess("""
+                        {"choices":[{"message":{"content":"Plants use sunlight to turn water and carbon dioxide into sugar and oxygen."}}]}
+                        """, org.springframework.http.MediaType.APPLICATION_JSON));
+
+        var result = explainer.writeTopic(BOARD_ID, "user-id", json.readTree("""
+                {"topic":"Photosynthesis"}
+                """));
+
+        assertEquals("Plants use sunlight to turn water and carbon dioxide into sugar and oxygen.", result.explanation());
+        verify(boards).open(BOARD_ID, "user-id");
+        server.verify();
+    }
+
+    @Test
+    void rejectsBlankTopicWithoutCallingProvider() throws Exception {
+        when(boards.open(BOARD_ID, "user-id")).thenReturn(new Board("Sketch"));
+
+        assertThrows(IllegalArgumentException.class, () -> explainer.writeTopic(
+                BOARD_ID, "user-id", json.readTree("""
+                        {"topic":"   "}
+                        """)));
+        server.verify();
+    }
+
+    @Test
     void rejectsStaleSelectionWithoutCallingProvider() throws Exception {
         Board board = new Board("Sprint plan");
         board.replaceDrawing("[]", "#ffffff");
@@ -96,7 +190,7 @@ class ExplainerServiceTest {
     void reportsMissingApiKeyWithoutCallingProvider() throws Exception {
         when(boards.open(BOARD_ID, "user-id")).thenReturn(new Board("Sprint plan"));
         explainer = new ExplainerService(boards, RestClient.create("https://openrouter.ai/api/v1"),
-                json, "", "test/model");
+                json, "", "test/model", "test/vision-model");
 
         var unavailable = assertThrows(ResponseStatusException.class, () -> explainer.explain(
                 BOARD_ID, "user-id", json.readTree("""

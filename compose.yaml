@@ -37,6 +37,7 @@ services:
       TURN_SECRET: ${TURN_SECRET:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       OPENROUTER_MODEL: ${OPENROUTER_MODEL:-nvidia/nemotron-3-ultra-550b-a55b}
+      OPENROUTER_VISION_MODEL: ${OPENROUTER_VISION_MODEL:-google/gemini-3.5-flash-lite}
     depends_on:
       mysql:
         condition: service_healthy

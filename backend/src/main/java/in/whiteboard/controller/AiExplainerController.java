@@ -26,6 +26,12 @@ public class AiExplainerController {
         return explainer.explain(id, user.getName(), request);
     }
 
+    @PostMapping("/api/boards/{id}/write")
+    ExplainerService.Explanation write(@PathVariable String id, Principal user,
+                                       @RequestBody JsonNode request) {
+        return explainer.writeTopic(id, user.getName(), request);
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     ResponseEntity<Map<String, String>> invalid(IllegalArgumentException ex) {
         return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
