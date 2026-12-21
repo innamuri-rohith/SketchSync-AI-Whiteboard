@@ -29,6 +29,10 @@ Users can register, create private boards, invite collaborators by username or o
   - Board **Chat**, **People**, and **History (checkpoints)** right dock (pushes canvas at `≥ 1280px`, overlays below that)
   - Owner-managed **Share** dialog: invite by username, generate/copy/cancel 24-hour one-time links, change member roles (`Editor`, `Viewer`, `Remove`)
   - **Viewers** see no drawing palette — only a `View only` pill — and can still view, chat, and export PNG
+- **AI whiteboard explainer**
+  - Explain selected objects or the whole board in a temporary side panel
+  - Uses OpenRouter from the backend; the API key is never sent to the browser
+  - Board context and questions are sent to OpenRouter only when a member requests an explanation; responses are not saved
 - **Persistence & conflict safety**
   - MySQL 8 stores users, boards, memberships, one-time invite digests, chat messages, idempotency receipts, and checkpoints (latest 12 per board retained)
   - Optimistic revision checks (`HTTP 409` on stale full save) and idempotent `requestId` retries preserve local drafts safely
@@ -102,6 +106,8 @@ MySQL 8 (accounts, boards, members, links, chat, checkpoints, receipts)
 2. Start MySQL 8.4 and the WhiteBoard app (make sure Docker Desktop shows **Engine running**):
    ```powershell
    $env:WHITEBOARD_DB_PASSWORD = 'YourLocalPassword123!'
+   $env:OPENROUTER_API_KEY = 'your-rotated-key'
+   $env:OPENROUTER_MODEL = 'nvidia/nemotron-3-ultra-550b-a55b'
    docker compose -f compose.yaml up -d
    ```
 3. Open **http://127.0.0.1:8080/register**, create an account, sign in, and create a board.
@@ -119,6 +125,33 @@ Follow [SETUP.md](SETUP.md) to start MySQL (either Docker Compose with `compose.
 mvn -f .\backend\pom.xml clean verify
 java -jar .\backend\target\whiteboard.jar
 ```
+
+To enable AI explanations, set `OPENROUTER_API_KEY` in the same PowerShell session before starting the app. The default model is `nvidia/nemotron-3-ultra-550b-a55b`; override it with `OPENROUTER_MODEL` if needed. Never commit or share the API key. Rotate keys that have been exposed. Without a configured key, the rest of the app runs normally and the explainer reports that it is unavailable.
+
+### Option 3 — Deploy to Railway
+
+The repository-root `Dockerfile` builds the Spring Boot application and bundles the frontend. Railway can build it directly from the connected GitHub repository; Vercel cannot run this Java application unchanged.
+
+1. Push the project to GitHub, create a Railway project, and add a MySQL service.
+2. Add a service from the GitHub repository. Leave the service source/build root at the repository root so Railway finds `Dockerfile`.
+3. In the application service variables, add these values (use the actual MySQL service name if it is not `MySQL`):
+
+   | Variable | Value |
+   |---|---|
+   | `PORT` | `8080` |
+   | `BIND_ADDRESS` | `0.0.0.0` |
+   | `DB_URL` | `jdbc:mysql://${{MySQL.MYSQLHOST}}:${{MySQL.MYSQLPORT}}/${{MySQL.MYSQLDATABASE}}?connectionTimeZone=UTC` |
+   | `DB_USER` | `${{MySQL.MYSQLUSER}}` |
+   | `DB_PASSWORD` | `${{MySQL.MYSQLPASSWORD}}` |
+   | `SECURE_COOKIE` | `true` |
+   | `FORWARD_HEADERS` | `framework` |
+   | `OPENROUTER_API_KEY` | Add a newly rotated key as a Railway secret; do not commit it |
+   | `OPENROUTER_MODEL` | `nvidia/nemotron-3-ultra-550b-a55b` |
+
+4. Deploy the application service, generate its public domain, and set the service's public HTTP target port to `8080` if prompted.
+5. Open `https://<your-Railway-domain>/register`, create an account, and test board persistence and collaboration.
+
+Keep the MySQL service private to the Railway project. Back up the database before production use. Configure the environment variables as Railway service variables, not in a committed `.env` file.
 
 ---
 

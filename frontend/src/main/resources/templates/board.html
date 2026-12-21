@@ -50,6 +50,15 @@
       <span id="chatBadge" class="wb-badge-dot" hidden aria-live="polite">0</span>
     </div>
 
+    <button type="button" class="wb-icon-btn wb-icon-btn-sm" id="explainToggle"
+            aria-label="Explain this whiteboard with AI" title="AI explainer" aria-controls="rightDock">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+           stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/>
+        <path d="m19 16 .9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16Z"/>
+      </svg>
+    </button>
+
     <!-- Theme toggle -->
     <button type="button" class="wb-icon-btn wb-icon-btn-sm" data-theme-toggle
             aria-label="Switch theme" title="Switch theme">
@@ -337,6 +346,8 @@
                   aria-selected="false" aria-controls="panelPeople">People <span id="peopleCount">1</span></button>
           <button type="button" class="wb-dock-tab" role="tab" data-tab="history"
                   aria-selected="false" aria-controls="panelHistory">History</button>
+          <button type="button" class="wb-dock-tab" role="tab" data-tab="explain"
+                  aria-selected="false" aria-controls="panelExplain">Explain</button>
         </div>
         <button type="button" class="wb-icon-btn wb-icon-btn-sm" id="dockClose"
                 aria-label="Close panel">
@@ -365,6 +376,21 @@
           <button type="button" id="refresh" class="wb-btn wb-btn-secondary wb-btn-sm">Refresh</button>
         </div>
         <ul id="versions" class="wb-version-list"></ul>
+      </section>
+
+      <section id="panelExplain" class="wb-dock-panel wb-explainer-panel" role="tabpanel" hidden>
+        <p class="wb-label-hint">
+          Select objects to explain them, or leave nothing selected to explain the whole board.
+          The latest saved board context and your question are sent to OpenRouter. Responses are temporary and are not saved to the board.
+        </p>
+        <form id="explainForm" class="wb-explainer-form">
+          <label class="wb-prop-label" for="explainQuestion">What would you like to understand?</label>
+          <textarea id="explainQuestion" class="wb-input wb-explainer-question" maxlength="1000"
+                    placeholder="Ask a question, or leave blank for a general explanation."
+                    aria-label="Question about this whiteboard"></textarea>
+          <button type="submit" id="explainSubmit" class="wb-btn wb-btn-primary">Explain selection or board</button>
+        </form>
+        <output id="explainOutput" class="wb-explainer-output" aria-live="polite" hidden></output>
       </section>
     </aside>
   </div>

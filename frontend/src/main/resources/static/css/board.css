@@ -965,6 +965,37 @@ body.wb-board-body {
   border-top: 1px solid var(--wb-border);
 }
 
+.wb-explainer-panel {
+  gap: 12px;
+}
+
+.wb-explainer-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wb-explainer-question {
+  min-height: 92px;
+  resize: vertical;
+}
+
+.wb-explainer-output {
+  padding: 12px;
+  border: 1px solid var(--wb-border);
+  border-radius: var(--wb-radius-sm);
+  background: var(--wb-surface-subtle);
+  color: var(--wb-text);
+  font-size: var(--wb-text-sm);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.wb-explainer-output[data-state="error"] {
+  color: var(--wb-danger);
+}
+
 .wb-people-list,
 .wb-version-list,
 .wb-member-list {

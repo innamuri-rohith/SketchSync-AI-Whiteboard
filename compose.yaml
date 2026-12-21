@@ -35,6 +35,8 @@ services:
       STUN_URL: ${STUN_URL:-}
       TURN_URL: ${TURN_URL:-}
       TURN_SECRET: ${TURN_SECRET:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-nvidia/nemotron-3-ultra-550b-a55b}
     depends_on:
       mysql:
         condition: service_healthy

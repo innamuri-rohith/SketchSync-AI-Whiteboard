@@ -12,6 +12,7 @@
 import { request, startRoom } from "./collaboration.js";
 import { paintObject, bounds, hit } from "./render.js";
 import { openDialog } from "./ui.js";
+import { initExplainer } from "./explainer.js";
 
 const byId = (id) => document.getElementById(id);
 const room = byId("workspace");
@@ -1333,16 +1334,19 @@ function switchDockTab(name) {
   byId("panelChat").hidden = name !== "chat";
   byId("panelPeople").hidden = name !== "people";
   byId("panelHistory").hidden = name !== "history";
+  byId("panelExplain").hidden = name !== "explain";
   if (name === "chat") roomActions?.clearUnread?.();
 }
 
 byId("dockToggle").addEventListener("click", () => setDockOpen(dock.hidden));
+byId("explainToggle").addEventListener("click", () => setDockOpen(true, "explain"));
 byId("dockClose").addEventListener("click", () => setDockOpen(false));
 byId("openHistoryBtn").addEventListener("click", () => setDockOpen(true, "history"));
 
 for (const tab of document.querySelectorAll(".wb-dock-tab")) {
   tab.addEventListener("click", () => switchDockTab(tab.dataset.tab));
 }
+initExplainer(() => [...selectedIds]);
 
 // --- Keyboard Shortcuts ---
 document.addEventListener("keydown", (event) => {
